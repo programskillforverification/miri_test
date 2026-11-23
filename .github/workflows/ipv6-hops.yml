@@ -1,0 +1,52 @@
+name: IPv6 hop limit on Linux
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: rust-lang/miri
+          ref: 2701a62a56f7e6c029fd3ac4c198d11fa7b14196
+          path: miri
+      - name: Install the compiler pinned by Miri
+        working-directory: miri
+        run: |
+          cargo +stable install --locked rustup-toolchain-install-master
+          ./miri toolchain
+          ./miri install
+      - name: Build test and prepare Miri sysroot
+        run: |
+          cargo +miri build --locked
+          cargo +miri miri setup
+      - name: Compare each call and report all outcomes
+        env:
+          MIRIFLAGS: -Zmiri-disable-isolation
+        run: |
+          failed=0
+          echo '| Runner | Option | Buffer | Result |' >> "$GITHUB_STEP_SUMMARY"
+          echo '|---|---|---|---|' >> "$GITHUB_STEP_SUMMARY"
+          for runner in native miri; do
+            if [[ "$runner" == native ]]; then
+              cmd=(./target/debug/miri-test)
+            else
+              cmd=(cargo +miri miri run --locked --)
+            fi
+            for option in unicast multicast; do
+              for buffer in aligned unaligned oversized; do
+                echo "::group::$runner $option $buffer"
+                if "${cmd[@]}" "$option" "$buffer"; then
+                  result=PASS
+                else
+                  result=FAIL
+                  failed=1
+                fi
+                echo "::endgroup::"
+                echo "| $runner | $option | $buffer | $result |" >> "$GITHUB_STEP_SUMMARY"
+              done
+            done
+          done
+          exit "$failed"
