@@ -68,7 +68,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           repository: rust-lang/miri
-          ref: 2701a62a56f7e6c029fd3ac4c198d11fa7b14196
+          ref: c7ab9619e9e3f87b673ed7d934f0088a60455f4a
           persist-credentials: false
       - name: install multiarch
         if: ${{ matrix.multiarch != '' }}
@@ -167,7 +167,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           repository: rust-lang/miri
-          ref: 2701a62a56f7e6c029fd3ac4c198d11fa7b14196
+          ref: c7ab9619e9e3f87b673ed7d934f0088a60455f4a
           persist-credentials: false
       - uses: vmactions/freebsd-vm@c46abacb49f09938ca4e1702d15d836285d694cc # v1.5.9
         with:
@@ -190,7 +190,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           repository: rust-lang/miri
-          ref: 2701a62a56f7e6c029fd3ac4c198d11fa7b14196
+          ref: c7ab9619e9e3f87b673ed7d934f0088a60455f4a
           persist-credentials: false
       - uses: ./.github/workflows/setup
 
@@ -210,7 +210,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           repository: rust-lang/miri
-          ref: 2701a62a56f7e6c029fd3ac4c198d11fa7b14196
+          ref: c7ab9619e9e3f87b673ed7d934f0088a60455f4a
           persist-credentials: false
       # Deliberately skipping `./.github/workflows/setup` as we do our own setup
       - name: Add cache for cargo
@@ -252,7 +252,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           repository: rust-lang/miri
-          ref: 2701a62a56f7e6c029fd3ac4c198d11fa7b14196
+          ref: c7ab9619e9e3f87b673ed7d934f0088a60455f4a
           persist-credentials: false
       - uses: ./.github/workflows/setup
       - name: clippy Priroda
@@ -267,7 +267,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           repository: rust-lang/miri
-          ref: 2701a62a56f7e6c029fd3ac4c198d11fa7b14196
+          ref: c7ab9619e9e3f87b673ed7d934f0088a60455f4a
           persist-credentials: false
       - uses: ./.github/workflows/setup
       - name: coverage
