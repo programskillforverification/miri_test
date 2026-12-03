@@ -119,44 +119,13 @@ jobs:
       - name: clippy
         run: ./miri clippy -- -D warnings
 
-      # Run the probe after the upstream suite, using the Miri it installed.
-      - name: Check out the IPv6 probe
-        if: runner.os == 'Linux'
+      - name: Check out supplemental suite
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
-          path: ipv6-probe
+          path: supplemental
           persist-credentials: false
-      - name: Compare each call and report all outcomes
-        if: runner.os == 'Linux'
-        working-directory: ipv6-probe
-        env:
-          MIRIFLAGS: -Zmiri-disable-isolation
-        run: |
-          cargo +miri build --locked
-          failed=0
-          echo '| Runner | Option | Buffer | Result |' >> "$GITHUB_STEP_SUMMARY"
-          echo '|---|---|---|---|' >> "$GITHUB_STEP_SUMMARY"
-          for runner in native miri; do
-            if [[ "$runner" == native ]]; then
-              cmd=(./target/debug/miri-test)
-            else
-              cmd=(cargo +miri miri run --locked --)
-            fi
-            for option in unicast multicast; do
-              for buffer in aligned unaligned oversized; do
-                echo "::group::$runner $option $buffer"
-                if "${cmd[@]}" "$option" "$buffer"; then
-                  result=PASS
-                else
-                  result=FAIL
-                  failed=1
-                fi
-                echo "::endgroup::"
-                echo "| $runner | $option | $buffer | $result |" >> "$GITHUB_STEP_SUMMARY"
-              done
-            done
-          done
-          exit "$failed"
+      - name: Run supplemental Miri tests
+        run: python3 supplemental/ci/run.py . --features=expensive-consistency-checks,genmc
 
   test-vm-freebsd:
     name: test (x86_64-unknown-freebsd)
@@ -168,6 +137,11 @@ jobs:
         with:
           repository: rust-lang/miri
           ref: c7ab9619e9e3f87b673ed7d934f0088a60455f4a
+          persist-credentials: false
+      - name: Check out supplemental suite
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          path: supplemental
           persist-credentials: false
       - uses: vmactions/freebsd-vm@c46abacb49f09938ca4e1702d15d836285d694cc # v1.5.9
         with:
@@ -182,6 +156,7 @@ jobs:
                 # Source the cargo environment.
                 . "$HOME/.cargo/env"
                 ./ci/ci.sh
+                python3 supplemental/ci/run.py . --features=expensive-consistency-checks,genmc
 
   style:
     name: style checks
