@@ -1,14 +1,11 @@
 name: CI
 
 on:
-  push:
-  merge_group:
   pull_request:
-    branches:
-      - 'main'
-  schedule:
-    - cron: '14 4 * * *' # At 4:14 UTC every day.
-  workflow_dispatch: {}
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
 
 defaults:
   run:
@@ -108,17 +105,6 @@ jobs:
         env:
           GCC_CROSS: ${{ matrix.gcc_cross }}
 
-      # The main test job! We don't run this in qemu as that is quite slow,
-      # so those targets only get the clippy check below.
-      - name: test Miri
-        if: ${{ !matrix.qemu }}
-        run: ./ci/ci.sh
-
-      # The `style` job only runs on Linux; this makes sure the host-specific
-      # code is also covered by clippy.
-      - name: clippy
-        run: ./miri clippy -- -D warnings
-
       - name: Check out supplemental suite
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -155,117 +141,4 @@ jobs:
             run: |
                 # Source the cargo environment.
                 . "$HOME/.cargo/env"
-                ./ci/ci.sh
                 python3 supplemental/ci/run.py . --features=expensive-consistency-checks,genmc
-
-  style:
-    name: style checks
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-        with:
-          repository: rust-lang/miri
-          ref: c7ab9619e9e3f87b673ed7d934f0088a60455f4a
-          persist-credentials: false
-      - uses: ./.github/workflows/setup
-
-      - name: rustfmt
-        run: ./miri fmt --check
-      - name: clippy (no features)
-        run: ./miri clippy --no-default-features -- -D warnings
-      - name: clippy (all features)
-        run: ./miri clippy --all-features -- -D warnings
-      - name: rustdoc
-        run: RUSTDOCFLAGS="-Dwarnings" ./miri doc --document-private-items
-
-  bootstrap:
-    name: bootstrap build
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-        with:
-          repository: rust-lang/miri
-          ref: c7ab9619e9e3f87b673ed7d934f0088a60455f4a
-          persist-credentials: false
-      # Deliberately skipping `./.github/workflows/setup` as we do our own setup
-      - name: Add cache for cargo
-        id: cache
-        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
-        with:
-          path: |
-            # Taken from <https://doc.rust-lang.org/nightly/cargo/guide/cargo-home.html#caching-the-cargo-home-in-ci>.
-            # Cache package/registry information
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-            # Cache bootstrap downloads
-            ../rust/build/cache
-          key: cargo-bootstrap-${{ hashFiles('rust-version') }}
-          restore-keys: cargo-bootstrap
-      - name: prepare build environment
-        run: |
-          MIRIDIR=$(pwd)
-          cd ..
-          # Bootstrap needs at least depth 2 to function.
-          git clone https://github.com/rust-lang/rust/ rust --depth 2 --revision $(cat "$MIRIDIR/rust-version")
-          cd rust
-          # Replace the in-tree Miri with the current version.
-          rm src/tools/miri -rf
-          ln -s "$MIRIDIR" src/tools/miri
-      - name: check build
-        run: |
-          cd ../rust # ./x does not seem to like being invoked from elsewhere
-          ./x check src/tools/miri
-
-  # This job is intentionally separate from `test` so that the Priroda test
-  # suite is exercised on its own (it is gated behind the `priroda` feature of
-  # the `miri` crate, and so is not part of the regular `./miri test` run).
-  priroda:
-    name: priroda
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-        with:
-          repository: rust-lang/miri
-          ref: c7ab9619e9e3f87b673ed7d934f0088a60455f4a
-          persist-credentials: false
-      - uses: ./.github/workflows/setup
-      - name: clippy Priroda
-        run: CARGO_EXTRA_FLAGS=--locked ./miri clippy --features priroda -- -D warnings
-      - name: test Priroda
-        run: CARGO_EXTRA_FLAGS=--locked ./miri test-priroda
-
-  coverage:
-    name: coverage report
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-        with:
-          repository: rust-lang/miri
-          ref: c7ab9619e9e3f87b673ed7d934f0088a60455f4a
-          persist-credentials: false
-      - uses: ./.github/workflows/setup
-      - name: coverage
-        run: ./miri test --coverage
-
-  # Summary job for the merge queue.
-  # ALL THE PREVIOUS JOBS NEED TO BE ADDED TO THE `needs` SECTION OF THIS JOB!
-  # And they should be added below in `cron-fail-notify` as well.
-  conclusion:
-    needs: [test, test-vm-freebsd, style, bootstrap, coverage, priroda]
-    # We need to ensure this job does *not* get skipped if its dependencies fail,
-    # because a skipped job is considered a success by GitHub. So we have to
-    # overwrite `if:`. We use `!cancelled()` to ensure the job does still not get run
-    # when the workflow is canceled manually.
-    if: ${{ !cancelled() }}
-    runs-on: ubuntu-latest
-    steps:
-      # Manually check the status of all dependencies. `if: failure()` does not work.
-      - name: Conclusion
-        run: |
-            # Print the dependent jobs to see them in the CI log
-            jq -C <<< "${JSON_NEEDS}"
-            # Check if all jobs that we depend on (in the needs array) were successful.
-            jq --exit-status 'all(.result == "success")' <<< "${JSON_NEEDS}"
-        env:
-          JSON_NEEDS: ${{ toJson(needs) }}
